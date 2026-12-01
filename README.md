@@ -5,7 +5,7 @@
 
 ## 安装
 
-适用于 DeepSeek Harness `0.2.1-rc.1` 及之后的 `0.2.2-rc.x`（`engines.dsh: >=0.2.1-rc.1 <0.2.3-0`），需要 Node.js `>=22.19.0`。
+适用于 DeepSeek Harness `0.2.1-rc.1` 及之后的 `0.2.2-rc.x`（兼容范围分别包含两个版本的预发布版本），需要 Node.js `>=22.19.0`。
 DSH 官方包通过 peer dependencies 复用宿主，模型 SDK 使用 `pi-ai 1.1.0`。
 插件兼容范围通过新版 `engines.dsh` 声明。仍使用 DSH `0.2.0-rc.2` 时请保留插件 `v0.2.2`。
 
