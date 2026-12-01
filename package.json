@@ -76,7 +76,7 @@
     "@deepseek-ai/dsh-llm": ">=0.2.1-rc.1 <0.2.3-0",
     "@deepseek-ai/dsh-llm-pi-ai": ">=0.2.1-rc.1 <0.2.3-0",
     "@deepseek-ai/schemastery": ">=3.18.5 <3.20.0",
-    "@deepseek-ai/dsh-tools": ">=0.2.2-rc.1 <0.2.3-0"
+    "@deepseek-ai/dsh-tools": ">=0.2.1-rc.1 <0.2.3-0"
   },
   "publishConfig": {
     "access": "public",

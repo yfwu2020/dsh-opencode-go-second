@@ -71,3 +71,14 @@ test('plugin optionally registers tools and reads live second credential referen
     assert.deepEqual(raw['opencode-go-second'].models,[{id:'gpt-6-luna'}]);
   } finally {globalThis.fetch=saved}
 });
+
+test('real Cordis tool registry disposes all specialized tools when the plugin context unloads',async()=>{
+  const {Context}=await import('@deepseek-ai/cordis');
+  const {default:ToolsService}=await import('@deepseek-ai/dsh-tools');
+  const ctx=new Context();ctx.provide('systemPrompt');ctx.systemPrompt={tools:()=>()=>{}};
+  const tools=new ToolsService(ctx);
+  registerGoSpecializedTools(ctx,createGoSpecializedClient({resolveKey:async()=>'test-key'}));
+  assert.deepEqual(tools.schemas().map(t=>t.name),['opencode_go_decide','opencode_go_embed','opencode_go_similarity']);
+  await ctx.fiber.dispose();
+  assert.equal(tools.schemas().length,0);
+});
