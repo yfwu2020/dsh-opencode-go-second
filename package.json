@@ -1,6 +1,6 @@
 {
   "name": "dsh-opencode-go-second",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "type": "module",
   "description": "Independent OpenCode Go second connection for DeepSeek Harness",
   "main": "index.mjs",

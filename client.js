@@ -82,6 +82,7 @@ window.__ModuleLoader__.load({
       const [notice, setNotice] = React.useState('');
       const [failed, setFailed] = React.useState(false);
       const [search, setSearch] = React.useState('');
+      const [skipped, setSkipped] = React.useState([]);
       const actions = React.useMemo(() => createActions(props.api), [props.api]);
       const h = React.createElement;
       const baseline = view?.value.providers[route].models ?? [];
@@ -95,19 +96,26 @@ window.__ModuleLoader__.load({
       };
       const reset = next => {
         const rows = next.value.providers[route].models ?? [];
-        setModels(rows); setSelected(rows.map(model => model.id)); setKey(''); setNotice(''); setFailed(false);
+        setModels(rows); setSelected(rows.map(model => model.id)); setKey(''); setNotice(''); setFailed(false); setSkipped([]);
       };
       const load = () => perform(async () => {
         const next = await actions.load(); setView(next); reset(next); setOpen(true);
       });
       const toggle = () => { if (open) setOpen(false); else if (view && dirty) setOpen(true); else return load(); };
       const refresh = () => perform(async () => {
-        const rows = (await actions.discover(key)).map(model => ({
+        const discovered = await actions.discover(key);
+        const usable = discovered.filter(model => Number.isSafeInteger(model.contextWindow) &&
+          Number.isSafeInteger(model.maxTokens) && model.maxTokens > 0 && model.contextWindow >= model.maxTokens &&
+          Array.isArray(model.inputModalities) && model.inputModalities.includes('text'));
+        const usableIds = new Set(usable.map(model => model.id));
+        setSkipped(discovered.filter(model => !usableIds.has(model.id)).map(model => model.id));
+        if (!usable.length) throw new Error('没有可接入的聊天模型，当前列表和配置保持不变。');
+        const rows = usable.map(model => ({
           id: model.id, name: model.name, contextWindow: model.contextWindow,
           maxTokens: model.maxTokens, input: model.inputModalities,
         }));
         setModels(rows); setSelected(rows.map(model => model.id));
-        setNotice(`已获取 ${rows.length} 个模型${JSON.stringify(rows) === JSON.stringify(baseline) ? '，与已保存目录一致。' : '；点击保存模型后生效。'}`);
+        setNotice(`已获取 ${rows.length} 个可用模型${JSON.stringify(rows) === JSON.stringify(baseline) ? '，与已保存目录一致。' : '；点击保存模型后生效。'}`);
       });
       const save = () => perform(async () => {
         const rows = models.filter(model => selected.includes(model.id));
@@ -153,6 +161,8 @@ window.__ModuleLoader__.load({
               button('撤销修改', () => reset(view)),
               modelDirty && button('保存模型', save, busy || !selected.length, true)))),
         notice && h('p', { role: failed ? 'alert' : 'status', className: `dsh-go2-notice${failed ? ' dsh-go2-error' : ''}` }, notice),
+        skipped.length > 0 && h('p', { role: 'status', className: 'dsh-go2-hint', style: { overflowWrap: 'anywhere' } },
+          `已跳过 ${skipped.length} 个模型（缺少可用的聊天接入资料）：${skipped.join('、')}。其他模型可正常保存。`),
         failed && /conflict|revision|已变化|冲突/i.test(notice) && button('重新读取设置', load));
     }
     return {

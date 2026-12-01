@@ -27,6 +27,10 @@ return new Map(ids.map(id => {
   } : undefined;
   const native = go.get(id) ?? zen.get(id) ?? fallback;
   const current = published.models?.[id];
+  if (current?.type === 'embedding' || (current?.modalities?.output !== undefined &&
+      (!Array.isArray(current.modalities.output) || !current.modalities.output.includes('text')))) {
+    throw Error(`Not a chat model: ${id}`);
+  }
   if (!native && !current) throw Error(`No verified Go metadata for ${id}`);
   const npm = current?.provider?.npm ?? (current ? published.npm : undefined);
   const api = npm ? protocols[npm] : native.api;

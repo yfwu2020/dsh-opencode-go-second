@@ -192,12 +192,13 @@ test('Go thinking and tool replay retain native reasoning_content across turns',
   assert.equal(assistant.tool_calls[0].function.name, 'local_lookup');
   assert.ok(!('reasoning' in assistant));
 });
-test('discovery uses only second or draft key and refuses unknown metadata atomically', async () => {
+test('discovery isolates credentials and reports unknown IDs without blocking known models', async () => {
   const saved = globalThis.fetch;
   const requests = [];
   let reply = ids.map(id => ({ id }));
   globalThis.fetch = async (input, init) => {
     requests.push(new Request(input, init));
+    if (String(input) === 'https://models.dev/api.json') return new Response(JSON.stringify({ 'opencode-go': { npm: '@ai-sdk/openai-compatible', models: {} } }));
     return new Response(JSON.stringify({ data: reply }), { headers: { 'content-type': 'application/json' } });
   };
   try {
@@ -209,7 +210,10 @@ test('discovery uses only second or draft key and refuses unknown metadata atomi
     await state.discover({ provider: route, apiKey: 'draft-key' });
     assert.equal(requests.at(-1).headers.get('authorization'), 'Bearer draft-key');
     reply.push({ id: 'unverified-new-model' });
-    await assert.rejects(() => state.discover({ provider: route }), /unverified-new-model/);
+    const partial = await state.discover({ provider: route });
+    assert.equal(partial.length, 39);
+    assert.deepEqual(partial.at(-1), { id: 'unverified-new-model' });
+    assert.equal(partial[0].contextWindow > 0, true);
     assert.equal((await state.adapter.listModels(route)).length, 38);
     const before = requests.length;
     await assert.rejects(() => state.discover({ provider: route, baseURL: 'https://example.com' }));

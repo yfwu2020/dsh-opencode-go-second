@@ -30,7 +30,7 @@ export function createCatalogStore({ file = catalogFile, fetcher = (...args) => 
     const combined = signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000);
     const data = await readJson(await fetcher('https://models.dev/api.json', { signal: combined, redirect: 'error' }), 32 * 1024 * 1024);
     const provider = data?.['opencode-go'];
-    if (!provider || typeof provider.models !== 'object' || Array.isArray(provider.models)) throw Error('Go 模型资料暂不可用');
+    if (!provider || !provider.models || typeof provider.models !== 'object' || Array.isArray(provider.models)) throw Error('Go 模型资料暂不可用');
     const next = { npm: provider.npm, models: { ...published.models } };
     const merged = new Map(state.models);
     for (const id of ids) {
@@ -38,20 +38,25 @@ export function createCatalogStore({ file = catalogFile, fetcher = (...args) => 
       // Existing protocol/capability migrations require a plugin upgrade.
       if (merged.has(id)) continue;
       const current = provider.models[id];
-      if (!current) {
-        if (!merged.has(id)) throw Error(`暂缺 ${id} 的接入资料；保留已有模型。`);
+      if (!current) continue;
+      let model;
+      try { model = buildCatalog([id], { npm: provider.npm, models: { [id]: current } }).get(id); }
+      catch {
+        // Discovery may also advertise specialized models or incomplete metadata.
+        // Leave those IDs unresolved without discarding verified chat descriptors.
         continue;
       }
       next.models[id] = current;
-      const model = buildCatalog([id], { npm: provider.npm, models: { [id]: current } }).get(id);
       merged.set(id, model);
     }
     combined.throwIfAborted();
     // Persist verified public metadata before a settings write can reference new IDs.
     // Neither credentials nor account-specific settings belong in this cache.
-    persist(next);
-    published = next; state.models = merged; state.version++;
-    return ids.map(id => merged.get(id));
+    if (merged.size !== state.models.size) {
+      persist(next);
+      published = next; state.models = merged; state.version++;
+    }
+    return ids.flatMap(id => merged.has(id) ? [merged.get(id)] : []);
   };
   return state;
 }

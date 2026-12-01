@@ -23,10 +23,13 @@ export async function discoverGoModels(request, resolveKey, signal, catalog, ref
   const unknown = ids.filter(id => !models.has(id));
   if (catalog && (unknown.length || refreshMetadata)) {
     try { await catalog.refresh(ids, signal); models = catalog.models; }
-    catch (error) { throw new LlmError(`自动更新模型资料失败${unknown.length ? `（${unknown.join(', ')}）` : ''}：${error.message} 已保留现有配置。`, 'DISCOVERY_FAILED'); }
-  } else if (unknown.length) throw new LlmError(`暂缺 ${unknown.join(', ')} 的接入资料；保留现有配置。`, 'DISCOVERY_FAILED');
+    catch (error) { throw new LlmError(`获取模型接入资料失败：${error.message} 已保留现有配置。`, 'DISCOVERY_FAILED'); }
+  }
   return ids.map(id => {
     const model = models.get(id);
+    // DSH permits ID-only discovery results. The settings UI reports these as
+    // skipped instead of inventing capacities or offering them for selection.
+    if (!model) return { id };
     return { id, name: model.name, contextWindow: model.contextWindow, maxTokens: model.maxTokens, inputModalities: [...model.input] };
   });
 }
