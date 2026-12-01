@@ -10,6 +10,15 @@ const probability = value => typeof value === 'number' && Number.isFinite(value)
 const dimensions = value => value === undefined || (Number.isSafeInteger(value) && value > 0 && value <= 4096);
 const usage = value => Object.fromEntries(Object.entries(record(value) ? value : {}).filter(([key, item]) =>
   ['input_tokens', 'output_tokens', 'prompt_tokens', 'total_tokens', 'cost'].includes(key) && typeof item === 'number' && Number.isFinite(item) && item >= 0));
+function httpFailure(status, data) {
+  const error = data?.error;
+  const message = typeof error?.message === 'string' ? error.message : '';
+  // Translate known categories only; arbitrary upstream text can contain secrets.
+  const reason = error?.type === 'RegionError' || /not available in your country/i.test(message) ? '该模型不支持当前请求所在地区。' :
+    /endpoint is unavailable/i.test(message) ? '该模型的上游接口当前不可用。' :
+    error?.type === 'EntitlementError' ? '当前密钥没有可用的 Go 订阅权限。' : '请检查权限、额度和输入限制。';
+  fail(`Go 模型服务返回 HTTP ${status}；${reason}`);
+}
 
 function decisionRequest(args) {
   if (!DECISION_MODELS.includes(args?.model)) fail('请选择支持的 Go 决策模型。');
@@ -114,20 +123,27 @@ export function createGoSpecializedClient({ resolveKey, fetcher = (...args) => f
         method: 'POST', redirect: 'error', signal,
         headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', 'user-agent': `dsh-opencode-go-second/${metadata.version}` }, body: encoded,
       }));
-      if (!response.ok) fail(`Go 模型服务返回 HTTP ${response.status}；请检查权限、额度和输入限制。`);
       reader = response.body?.getReader();
-      if (!reader) fail('Go 模型服务返回了空响应。');
+      if (!reader) {
+        if (!response.ok) httpFailure(response.status);
+        fail('Go 模型服务返回了空响应。');
+      }
       const chunks = []; let length = 0;
       for (;;) {
         const { value, done } = await wait(reader.read());
         if (done) break;
         length += value.byteLength;
+        if (!response.ok && length > 8192) break;
         if (length > 4 * 1024 * 1024) fail('Go 模型响应过大，请减少输入数量或向量维度。');
         chunks.push(value);
       }
       let data;
       try { data = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
-      catch { fail('Go 模型服务返回了无效 JSON 响应。'); }
+      catch {
+        if (!response.ok) httpFailure(response.status);
+        fail('Go 模型服务返回了无效 JSON 响应。');
+      }
+      if (!response.ok) httpFailure(response.status, data);
       return data;
     } catch (error) {
       if (signal.aborted) fail('Go 工具调用已取消或超时。');

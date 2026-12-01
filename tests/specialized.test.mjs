@@ -118,3 +118,23 @@ test('cancellation prevents dispatch and interrupts a stalled response body', as
   const stalled=createGoSpecializedClient({resolveKey:async()=>'test-key',timeoutMs:20,fetcher:async()=>new Response(new ReadableStream({start(){},cancel(){}}))});
   await assert.rejects(stalled.embed({model:'qwen3-embedding-8b',input:['a']},signal()),/超时|取消/);
 });
+
+test('recognized upstream restrictions become actionable errors without echoing arbitrary server text',async()=>{
+  for(const [body,expected] of [
+    [{error:{type:'RegionError',message:'This model is not available in your country'}},/地区/],
+    [{error:{type:'server_error',message:'Upstream request failed: Endpoint is unavailable.'}},/上游接口当前不可用/],
+  ]) {
+    const client=createGoSpecializedClient({resolveKey:async()=>'test-key',fetcher:async()=>new Response(JSON.stringify(body),{status:403})});
+    await assert.rejects(client.embed({model:'text-embedding-3-small',input:['a']}),expected);
+  }
+});
+
+test('oversized requests and responses are bounded and stalled fetches time out',async()=>{
+  const args={model:'qwen3-embedding-8b',input:Array(16).fill('a'.repeat(32768))};
+  const client=createGoSpecializedClient({resolveKey:async()=>assert.fail('must not resolve')});
+  await assert.rejects(client.embed(args),/过大/);
+  const large=createGoSpecializedClient({resolveKey:async()=>'test-key',fetcher:async()=>new Response(' '.repeat(4*1024*1024+1))});
+  await assert.rejects(large.embed({model:'qwen3-embedding-8b',input:['a']}),/过大/);
+  const stalled=createGoSpecializedClient({resolveKey:async()=>'test-key',timeoutMs:10,fetcher:async()=>new Promise(()=>{})});
+  await assert.rejects(stalled.embed({model:'qwen3-embedding-8b',input:['a']}),/超时/);
+});

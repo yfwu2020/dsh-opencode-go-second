@@ -1,8 +1,8 @@
 {
   "name": "dsh-opencode-go-second",
-  "version": "0.3.5",
+  "version": "0.4.0",
   "type": "module",
-  "description": "Independent OpenCode Go second connection for DeepSeek Harness",
+  "description": "Independent OpenCode Go second connection with decision and embedding tools for DeepSeek Harness",
   "main": "index.mjs",
   "exports": {
     ".": "./index.mjs",
@@ -20,11 +20,12 @@
     "@earendil-works/pi-ai": "1.1.0"
   },
   "devDependencies": {
-    "yaml": "2.8.1",
-    "@deepseek-ai/dsh-llm-pi-ai": "0.2.2-rc.1",
-    "@deepseek-ai/dsh-llm": "0.2.2-rc.1",
     "@deepseek-ai/dsh-credentials": "0.2.2-rc.1",
-    "@deepseek-ai/schemastery": "3.19.0"
+    "@deepseek-ai/dsh-llm": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-llm-pi-ai": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.1",
+    "@deepseek-ai/schemastery": "3.19.0",
+    "yaml": "2.8.1"
   },
   "dsh": {
     "bundle": {
@@ -66,16 +67,24 @@
     "go-stream.mjs",
     "client.js",
     "cordis.patch.yml",
-    "data/"
+    "data/",
+    "specialized.mjs",
+    "specialized-tools.mjs"
   ],
   "peerDependencies": {
-    "@deepseek-ai/dsh-llm-pi-ai": ">=0.2.1-rc.1 <0.2.3-0",
-    "@deepseek-ai/dsh-llm": ">=0.2.1-rc.1 <0.2.3-0",
     "@deepseek-ai/dsh-credentials": ">=0.2.1-rc.1 <0.2.3-0",
-    "@deepseek-ai/schemastery": ">=3.18.5 <3.20.0"
+    "@deepseek-ai/dsh-llm": ">=0.2.1-rc.1 <0.2.3-0",
+    "@deepseek-ai/dsh-llm-pi-ai": ">=0.2.1-rc.1 <0.2.3-0",
+    "@deepseek-ai/schemastery": ">=3.18.5 <3.20.0",
+    "@deepseek-ai/dsh-tools": ">=0.2.2-rc.1 <0.2.3-0"
   },
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-tools": {
+      "optional": true
+    }
   }
 }

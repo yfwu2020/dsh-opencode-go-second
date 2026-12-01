@@ -103,3 +103,17 @@ test('a refresh containing no usable chat metadata preserves the existing draft 
   assert.equal(ui.find(tree, 'button', '保存模型'), undefined);
   assert.equal(ui.walk(tree).some(node => node.props.role === 'alert'), true);
 });
+
+test('specialized models have discoverable chat-tool guidance without becoming chat choices', async () => {
+  const ui=mount([{id:'jev-1.14'},{id:'gemini-embedding-2'},{id:'unverified-chat'}]);
+  await ui.find(ui.render(),'button','管理').props.onClick();
+  let tree=ui.render();
+  assert.ok(ui.text(tree).includes('专用模型'));
+  assert.ok(ui.text(tree).includes('opencode_go_decide'));
+  assert.ok(ui.text(tree).includes('opencode_go_similarity'));
+  await ui.find(tree,'button','获取可用模型').props.onClick();
+  tree=ui.render();
+  assert.ok(ui.text(tree).includes('2 个专用模型'));
+  assert.ok(ui.text(tree).includes('unverified-chat'));
+  assert.equal(ui.walk(tree).filter(n=>n.type==='input'&&n.props.type==='checkbox').length,2);
+});

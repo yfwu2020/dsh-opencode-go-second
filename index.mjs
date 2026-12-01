@@ -3,6 +3,7 @@ import { LlmError, assertUsableApiKey, resolveImageAttachmentAccess } from '@dee
 import { buildProfiles, ROUTE, LABEL } from './profiles.mjs';
 import { discoverGoModels } from './discovery.mjs';
 import { createCatalogStore } from './catalog-store.mjs';
+import { createGoSpecializedClient } from './specialized.mjs';
 
 export { Config };
 export const name = 'llm-opencode-go-second';
@@ -58,12 +59,17 @@ export function apply(ctx, config, options = {}) {
     }]);
   };
   update();
-  const discover = (request, signal, refreshMetadata = false) => discoverGoModels(request, () => {
+  const resolveSecondKey = () => {
     const profile = profiles().get(ROUTE);
     if (!profile) throw new LlmError('The second Go connection is not configured', 'MISSING_CREDENTIAL');
     return resolveApiKey(ROUTE, profile);
-  }, signal, catalog, refreshMetadata);
+  };
+  const discover = (request, signal, refreshMetadata = false) => discoverGoModels(request, resolveSecondKey, signal, catalog, refreshMetadata);
   ctx.llm.registerModelDiscovery(settingsNs, discover);
+  ctx.inject(['tools'], async child => {
+    const { registerGoSpecializedTools } = await import('./specialized-tools.mjs');
+    registerGoSpecializedTools(child, createGoSpecializedClient({ resolveKey: resolveSecondKey }));
+  });
   ctx.on('loader/volatile-update', update);
   ctx.inject(['settings'], child => child.effect(() => child.settings.configure({ auto: false }, ctx.fiber)));
 }

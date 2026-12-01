@@ -3,6 +3,7 @@ window.__ModuleLoader__.load({
   factory: require => {
     const React = require('react');
     const ns = 'llm-opencode-go-second', route = 'opencode-go-second';
+    const specializedIds = new Set(['jev-1.14', 'gemini-decision-1', 'gpt-6-luna-decision', 'text-embedding-3-small', 'qwen3-embedding-8b', 'gemini-embedding-2']);
     const valueOf = response => {
       if (!response.ok) throw new Error(response.error?.message ?? '操作失败');
       return response.value;
@@ -89,6 +90,8 @@ window.__ModuleLoader__.load({
       const modelDirty = JSON.stringify(models.filter(model => selected.includes(model.id))) !== JSON.stringify(baseline);
       const dirty = !!key.trim() || modelDirty;
       const visible = models.filter(model => `${model.name ?? ''} ${model.id}`.toLowerCase().includes(search.trim().toLowerCase()));
+      const specialized = skipped.filter(id => specializedIds.has(id));
+      const unavailable = skipped.filter(id => !specializedIds.has(id));
       const perform = async operation => {
         setBusy(true); setNotice(''); setFailed(false);
         try { await operation(); } catch (error) { setFailed(true); setNotice(error.message); }
@@ -159,10 +162,17 @@ window.__ModuleLoader__.load({
             dirty && h('div', { className: 'dsh-go2-footer' },
               h('span', null, '有未保存的修改'),
               button('撤销修改', () => reset(view)),
-              modelDirty && button('保存模型', save, busy || !selected.length, true)))),
+              modelDirty && button('保存模型', save, busy || !selected.length, true))),
+          h('details', { className: 'dsh-go2-hint', style: { marginTop: 14 } },
+            h('summary', { style: { cursor: 'pointer' } }, '专用模型 · 在聊天中通过工具使用'),
+            h('p', null, '决策：Jev 1.14、Gemini Decision 1、GPT 6 Luna Decision。向量：text-embedding-3-small、Qwen3 Embedding 8B、Gemini Embedding 2。'),
+            h('p', null, '例如：“用 Jev 判断这些反馈是否紧急”，或“用 Qwen3 Embedding 比较这几段文本的相似度”。'),
+            h('p', null, '工具：opencode_go_decide、opencode_go_embed、opencode_go_similarity。使用第二套 Go 密钥，按 Go 额度计费；需 DSH 工具服务。'))),
         notice && h('p', { role: failed ? 'alert' : 'status', className: `dsh-go2-notice${failed ? ' dsh-go2-error' : ''}` }, notice),
-        skipped.length > 0 && h('p', { role: 'status', className: 'dsh-go2-hint', style: { overflowWrap: 'anywhere' } },
-          `已跳过 ${skipped.length} 个模型（缺少可用的聊天接入资料）：${skipped.join('、')}。其他模型可正常保存。`),
+        specialized.length > 0 && h('p', { role: 'status', className: 'dsh-go2-hint', style: { overflowWrap: 'anywhere' } },
+          `${specialized.length} 个专用模型通过聊天工具使用，不加入聊天选择器：${specialized.join('、')}。`),
+        unavailable.length > 0 && h('p', { role: 'status', className: 'dsh-go2-hint', style: { overflowWrap: 'anywhere' } },
+          `已跳过 ${unavailable.length} 个模型（缺少可用的聊天接入资料）：${unavailable.join('、')}。其他模型可正常保存。`),
         failed && /conflict|revision|已变化|冲突/i.test(notice) && button('重新读取设置', load));
     }
     return {

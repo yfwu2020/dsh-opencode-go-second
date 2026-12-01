@@ -15,7 +15,7 @@ test('startup and credential changes never schedule a refresh; discovery remains
   const child = { settings, effect: callback => callback(), on: event => events.push(event) };
   const ctx = {
     fiber: { entry: { options: { id: 'llm-opencode-go-second' } } },
-    logger: { warn() {} }, inject: (_, callback) => callback(child), on: () => {},
+    logger: { warn() {} }, inject: (deps, callback) => { if (deps.includes('settings')) callback(child); }, on: () => {},
     get: name => name === 'credentials' ? { resolve: async () => { credentialReads++; return { value: 'fake-manual-key' }; } } : undefined,
     llm: {
       registerAdapter: () => ({ replace() {} }),
