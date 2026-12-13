@@ -77,8 +77,20 @@ test('real Cordis tool registry disposes all specialized tools when the plugin c
   const {default:ToolsService}=await import('@deepseek-ai/dsh-tools');
   const ctx=new Context();ctx.provide('systemPrompt');ctx.systemPrompt={tools:()=>()=>{}};
   const tools=new ToolsService(ctx);
-  registerGoSpecializedTools(ctx,createGoSpecializedClient({resolveKey:async()=>'test-key'}));
-  assert.deepEqual(tools.schemas().map(t=>t.name),['opencode_go_decide','opencode_go_embed','opencode_go_similarity']);
+  if (typeof tools.setRoot === 'function') {
+    const { NativeToolRegistry } = await import('@deepseek-ai/dsh-tools/pipeline');
+    tools.setRoot(new NativeToolRegistry());
+  }
+  const names = () => (tools.getAll?.() ?? tools.schemas()).map(tool => tool.name);
+  const scope = ctx.plugin({
+    name: 'go-tools-test',
+    apply(child) {
+      registerGoSpecializedTools(child,createGoSpecializedClient({resolveKey:async()=>'test-key'}));
+    },
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(names(),['opencode_go_decide','opencode_go_embed','opencode_go_similarity']);
+  await scope.dispose();
+  assert.deepEqual(names(),[]);
   await ctx.fiber.dispose();
-  assert.equal(tools.schemas().length,0);
 });

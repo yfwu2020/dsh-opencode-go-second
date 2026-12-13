@@ -1,4 +1,5 @@
-import { LlmError, assertUsableApiKey, attributionHeaders } from '@deepseek-ai/dsh-llm';
+import { LlmError, attributionHeaders } from '@deepseek-ai/dsh-llm';
+import { checkedApiKey } from './api-key.mjs';
 import { secondGoModels } from './catalog.mjs';
 import { ROUTE } from './profiles.mjs';
 import { readJson } from './json-response.mjs';
@@ -9,7 +10,7 @@ export async function discoverGoModels(request, resolveKey, signal, catalog, ref
   if (request.baseURL && request.baseURL.replace(/\/+$/, '') !== 'https://opencode.ai/zen/go/v1') {
     throw new LlmError('Go discovery uses the official Go endpoint', 'DISCOVERY_FAILED');
   }
-  const apiKey = assertUsableApiKey(request.apiKey ?? await resolveKey(), 'Go second connection', 'API key');
+  const apiKey = checkedApiKey(request.apiKey ?? await resolveKey());
   const response = await fetch(URL, {
     headers: { accept: 'application/json', authorization: `Bearer ${apiKey}`, ...attributionHeaders() },
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000),

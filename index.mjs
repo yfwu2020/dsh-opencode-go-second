@@ -1,5 +1,6 @@
 import { Config, PiAiAdapter } from '@deepseek-ai/dsh-llm-pi-ai';
-import { LlmError, assertUsableApiKey, resolveImageAttachmentAccess } from '@deepseek-ai/dsh-llm';
+import { LlmError, resolveImageAttachmentAccess } from '@deepseek-ai/dsh-llm';
+import { checkedApiKey } from './api-key.mjs';
 import { buildProfiles, ROUTE, LABEL } from './profiles.mjs';
 import { discoverGoModels } from './discovery.mjs';
 import { createCatalogStore } from './catalog-store.mjs';
@@ -25,12 +26,13 @@ export function apply(ctx, config, options = {}) {
     if (provider !== ROUTE) throw new LlmError('This plugin does not own that connection', 'NO_ADAPTER');
     const value = (await ctx.get('credentials')?.resolve(profile.apiKeyEnv))?.value;
     if (!value) throw new LlmError('The second Go connection has no configured API key', 'MISSING_CREDENTIAL');
-    return assertUsableApiKey(value, name, profile.apiKeyEnv);
+    return checkedApiKey(value);
   };
   profiles();
-  ctx.on('internal/config', function (_raw, next) {
+  ctx.on('internal/config', function (fiber, next) {
     const raw = next();
-    if (this === ctx.fiber) buildProfiles(Config(raw).providers.get(), catalog.models);
+    // Older Cordis binds the owner as this, newer versions pass it explicitly.
+    if (fiber === ctx.fiber || this === ctx.fiber) buildProfiles(Config(raw).providers.get(), catalog.models);
     return raw;
   });
   const adapter = new PiAiAdapter({

@@ -12,6 +12,8 @@ function mount(raw = { [route]: { displayName: 'OpenCode Go · 第二套', apiKe
   const state = { routes: [], directory: [], handlers: {}, resolvedRefs: [], settingsId: null };
   const ctx = {
     fiber: { entry: { options: { id: 'llm-opencode-go-second' } } },
+    // Native DSH 0.3 publishes its provider registry through Cordis.
+    reflect: { provide() {} },
     inject() {},
     on(event, callback) { (state.handlers[event] ??= []).push(callback); },
     // cordis 4.1 `waterfall`: run each listener with a continuation, then the fallback.
@@ -33,6 +35,7 @@ function mount(raw = { [route]: { displayName: 'OpenCode Go · 第二套', apiKe
       registerModelDiscovery(ns, fn) { state.discoveryNs = ns; state.discover = fn; },
     },
   };
+  state.fiber = ctx.fiber;
   apply(ctx, { providers: { get: () => current } }, { cacheFile: null });
   state.replace = raw => { current = raw; for (const handler of state.handlers['loader/volatile-update'] ?? []) handler(); };
   return state;
@@ -219,4 +222,33 @@ test('discovery isolates credentials and reports unknown IDs without blocking kn
     await assert.rejects(() => state.discover({ provider: route, baseURL: 'https://example.com' }));
     assert.equal(requests.length, before);
   } finally { globalThis.fetch = saved; }
+});
+
+test('discovery trims credentials and rejects malformed keys before any request', async () => {
+  const saved = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = async (_, init) => {
+    requests++;
+    assert.equal(new Headers(init.headers).get('authorization'), 'Bearer test-draft');
+    return Response.json({ data: [{ id: ids[0] }] });
+  };
+  try {
+    for (const apiKey of ['  ', 'private-key\r\nheader', 'private-key space', 'private-key中文']) {
+      await assert.rejects(state.discover({ provider: route, apiKey }), error =>
+        error.code === 'INVALID_CREDENTIAL' && !error.message.includes('private-key'));
+    }
+    assert.equal(requests, 0);
+    await state.discover({ provider: route, apiKey: '  test-draft  ' });
+    assert.equal(requests, 1);
+  } finally { globalThis.fetch = saved; }
+});
+
+test('config validation follows the owning fiber on both Cordis event signatures', () => {
+  const { handlers, fiber } = mount();
+  const [validate] = handlers['internal/config'];
+  const invalid = { providers: { [route]: { apiKeyEnv: 'SECOND_TEST_REF', models: [{id: 'unknown-test-model'}] } } };
+  const next = () => invalid;
+  assert.throws(() => validate.call(fiber, invalid, next), /No verified Go protocol/);
+  assert.throws(() => validate(fiber, next), /No verified Go protocol/);
+  assert.equal(validate({}, next), invalid);
 });

@@ -1,0 +1,44 @@
+name: DSH compatibility
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+    inputs:
+      ref:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        dsh: ['0.2.1-rc.1', '0.2.2-rc.1', '0.3.0-rc.1']
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Test against published DSH host packages
+        env:
+          DSH_VERSION: ${{ matrix.dsh }}
+        run: |
+          host=$(mktemp -d)
+          npm install --prefix "$host" --ignore-scripts --no-fund --no-audit \
+            "@deepseek-ai/dsh-llm-pi-ai@$DSH_VERSION" "@deepseek-ai/dsh-llm@$DSH_VERSION" \
+            "@deepseek-ai/dsh-credentials@$DSH_VERSION" "@deepseek-ai/dsh-tools@$DSH_VERSION" \
+            @earendil-works/pi-ai@1.1.0 yaml@2.8.1 semver@7.7.3
+          cp -R *.mjs client.js tests data package.json cordis.patch.yml "$host/"
+          cd "$host"
+          npm test

@@ -18,7 +18,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  compatibility:
+    uses: ./.github/workflows/compatibility.yml
+    with:
+      ref: ${{ github.event.release.tag_name || inputs.tag }}
   publish:
+    needs: compatibility
     if: github.repository == 'yfwu2020/dsh-opencode-go-second' && !github.event.release.prerelease
     runs-on: ubuntu-latest
     timeout-minutes: 15
