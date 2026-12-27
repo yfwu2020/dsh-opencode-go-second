@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '17 1,13 * * *'
+  workflow_dispatch:
   workflow_call:
     inputs:
       ref:
@@ -14,13 +17,41 @@ permissions:
   contents: read
 
 jobs:
+  versions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      hosts: ${{ steps.select.outputs.hosts }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Resolve published DSH versions
+        id: select
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm view @deepseek-ai/dsh-llm versions --json > "$RUNNER_TEMP/versions.json"
+          node --input-type=module <<'JS'
+          import { readFileSync, appendFileSync } from 'node:fs';
+          import { selectHosts } from './tests/host-versions.mjs';
+          const versions = JSON.parse(readFileSync(process.env.RUNNER_TEMP + '/versions.json'));
+          const hosts = selectHosts(versions, process.env.GITHUB_EVENT_NAME === 'schedule');
+          console.log('Testing DSH', hosts);
+          appendFileSync(process.env.GITHUB_OUTPUT, 'hosts=' + JSON.stringify(hosts) + '\n');
+          JS
   test:
+    needs: versions
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        dsh: ['0.2.1-rc.1', '0.2.2-rc.1', '0.3.0-rc.1']
+        dsh: ${{ fromJSON(needs.versions.outputs.hosts) }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -32,13 +63,16 @@ jobs:
           package-manager-cache: false
       - name: Test against published DSH host packages
         env:
-          DSH_VERSION: ${{ matrix.dsh }}
+          DSH_TEST_VERSION: ${{ matrix.dsh }}
         run: |
           host=$(mktemp -d)
           npm install --prefix "$host" --ignore-scripts --no-fund --no-audit \
-            "@deepseek-ai/dsh-llm-pi-ai@$DSH_VERSION" "@deepseek-ai/dsh-llm@$DSH_VERSION" \
-            "@deepseek-ai/dsh-credentials@$DSH_VERSION" "@deepseek-ai/dsh-tools@$DSH_VERSION" \
+            "@deepseek-ai/dsh-llm-pi-ai@$DSH_TEST_VERSION" "@deepseek-ai/dsh-llm@$DSH_TEST_VERSION" \
+            "@deepseek-ai/dsh-credentials@$DSH_TEST_VERSION" "@deepseek-ai/dsh-tools@$DSH_TEST_VERSION" \
             @earendil-works/pi-ai@1.1.0 yaml@2.8.1 semver@7.7.3
           cp -R *.mjs client.js tests data package.json cordis.patch.yml "$host/"
           cd "$host"
           npm test
+      - name: Report incompatible host or installation failure
+        if: failure()
+        run: echo "::error::DSH ${{ matrix.dsh }} failed its compatibility check. Review dependency installation and test logs."

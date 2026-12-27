@@ -1,5 +1,4 @@
-import { Config } from '@deepseek-ai/dsh-llm-pi-ai';
-import { LlmError, resolveRetryPolicy } from '@deepseek-ai/dsh-llm';
+import { Config, LlmError, resolveRetryPolicy } from './host.mjs';
 import { opencodeGoProvider } from '@earendil-works/pi-ai/providers/opencode-go';
 import { secondGoModels } from './catalog.mjs';
 import { goStream } from './go-stream.mjs';
